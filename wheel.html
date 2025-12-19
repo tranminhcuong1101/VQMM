@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vòng quay may mắn — LED</title>
+  <style>
+    :root{
+      --bg:#0b1020; --ring:rgba(255,255,255,.08); --accent:#22c55e; --muted:#94a3b8;
+      --maxw: 1800px; --gap: clamp(16px, 2vw, 28px);
+      --logRow: 60px; /* ~ 52px item + 8px gap */
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0;background:var(--bg);font-family:system-ui,sans-serif;overflow:hidden}
+
+    /* ===== LAYOUT 2 CỘT: Trái 2/3, Phải 1/3 ===== */
+    .app{
+      width:min(var(--maxw), 96vw);
+      margin: clamp(12px, 2vh, 28px) auto;
+      display:grid;
+      grid-template-columns: 2fr 1fr;   /* 2/3 - 1/3 */
+      gap:var(--gap); align-items:start;
+    }
+    .card{
+      background:radial-gradient(100% 100% at 0% 0%,rgba(255,255,255,.06) 0%,rgba(255,255,255,.02) 100%);
+      border:1px solid var(--ring); box-shadow:0 18px 55px rgba(0,0,0,.35); border-radius:18px; padding:18px;
+    }
+
+    /* ===== WHEEL LEFT ===== */
+    #wheelCard{
+      grid-column:1;
+      /* Center theo yêu cầu: cách trên 5% – dưới 10% */
+      margin: 5vh 0 10vh 0;
+      height: calc(100vh - 15vh);
+      padding: 0;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .wheel-wrap{
+      width:min(92vmin, 100%);
+      aspect-ratio:1/1; position:relative; margin:0 auto;
+    }
+    canvas#wheel{ width:100% !important; height:100% !important; display:block }
+
+    /* ===== MŨI TÊN SVG (đẹp, có glow) ===== */
+    .pointer-svg{
+      position:absolute;
+      top:50%;
+      right: clamp(-110px, -1.5vmin, -60px); /* sát mép bánh */
+      transform: translateY(-50%);
+      width: clamp(70px, 9vmin, 120px);
+      height: auto;
+      pointer-events: none;
+      filter: drop-shadow(0 6px 18px rgba(34,197,94,.55));
+    }
+    .hud-wrap {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+    }
+
+    .pointer-hud {
+      position: absolute;
+      top: 50%;
+      right: clamp(0px, 7vmin, 20px); /* sát mép bánh */
+      transform: translateY(-50%);
+      width: clamp(40px, 7vmin, 70px);
+      height: auto;
+      pointer-events: none;
+      filter: drop-shadow(0 0 14px rgba(34,197,94,.6));
+    }
+
+
+    /* ===== CONTROL RIGHT ===== */
+    #controlsPanel{
+  grid-column:2;
+  display:grid;
+  /* HUD → QUAY → Power → Slogan → Log (Log chiếm phần còn lại) */
+  grid-template-rows:
+    auto   /* tiêu đề */
+    auto   /* HUD */
+    auto   /* nút QUAY */
+    auto   /* thanh lực */
+    auto   /* Slogan */
+    minmax(calc(var(--logRow) * 7), 1fr);  /* Log: tối thiểu 7 dòng, còn lại co giãn */
+  gap:clamp(8px, 1.2vmin, 14px);
+  height:calc(100vh - 6vh);
+  overflow:hidden; /* để Log không tràn che */
+}
+
+    #controlsPanel h2{ margin:0 0 4px }
+    .small{ color:#9aa6b2; font-size:12px }
+
+    .hud{
+      width:100%; background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.35));
+      border:1px solid rgba(255,255,255,.18); border-radius:clamp(10px,1.6vmin,14px);
+      padding:clamp(6px,1vmin,10px) clamp(8px,1.2vmin,12px); box-shadow:0 14px 30px rgba(0,0,0,.35);
+    }
+    .hud .cap{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:12px; color:#e5e7eb; opacity:.9 }
+    .hud canvas{ width:100%; height:auto; display:block }
+
+    #spinBtn{
+      justify-self:center; width:clamp(260px,28vw,430px); padding:clamp(18px,2.8vmin,30px) 0;
+      border-radius:clamp(14px,2.4vmin,22px); border:none;
+      background:#ef4444; color:#fff; font-weight:900; font-size:clamp(24px,3.5vmin,44px);
+      box-shadow:0 10px 30px rgba(239,68,68,.40); cursor:pointer; transition:background .2s,transform .1s;
+    }
+    #spinBtn:active{ background:#b91c1c; transform:scale(.98) }
+
+    .power{ width:100%; height:clamp(8px,1.2vmin,10px); background:rgba(255,255,255,.08); border:1px solid var(--ring); border-radius:999px; overflow:hidden }
+    .power .fill{ width:0%; height:100%; background:linear-gradient(90deg,#34d399,#22c55e); transition:width .08s linear }
+
+    /* ===== LOG (không che slogan) ===== */
+    #log{
+      min-height: calc(var(--logRow) * 7 + 34px); /* 7 dòng + header */
+      overflow: hidden;
+    }
+    #logHeader{ font-weight:700; color:#cbd5e1; padding:10px 6px 6px; opacity:.9 }
+    #logInner{
+      height:auto;
+      max-height: clamp(320px, 34vh, 520px);  /* cuộn nội bộ, không đè slogan */
+      overflow-y:auto;
+      padding:10px 10px 12px; border-radius:12px; background:rgba(0,0,0,.65);
+      border:1px solid rgba(255,255,255,.18); box-shadow:inset 0 0 0 1px rgba(255,255,255,.04); backdrop-filter:blur(6px);
+      display:flex; flex-direction:column; gap:8px;
+    }
+    .row{
+      display:flex; align-items:center; gap:12px; padding:8px 12px; height:52px; border-radius:12px;
+      background:rgba(34,197,94,.18); border:1px solid rgba(34,197,94,.35);
+      color:#ecfeff; font-size:20px; font-weight:800;
+    }
+    .row .code{ min-width:120px; text-align:center; font-size:22px; font-weight:900; color:#bbf7d0; background:rgba(34,197,94,.25); padding:4px 10px; border-radius:999px }
+    .row .name{ flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+
+    .footer{ text-align:center; font-size:36px; font-weight:900; color:#ff2d2d; text-shadow:0 0 14px rgba(255,0,0,.6); margin-top:8px; z-index:0 }
+
+    /* ===== MODAL ===== */
+    .modal{ position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.55); backdrop-filter:blur(2px) }
+    #resultModal{ display:none; background:rgba(0,0,0,.8); backdrop-filter:blur(5px); z-index:9999; justify-content:center; align-items:center; text-align:center }
+    #resultModal.show{ display:flex }
+    #hitCode:empty, #hitName:empty { display:none }
+
+    #resultModal .card{
+      position:relative; overflow:hidden; display:inline-block;
+      max-width:min(96vw,1400px);
+      padding:clamp(28px,5.2vmin,72px) clamp(32px,6vmin,88px);
+      border-radius:clamp(18px,3.4vmin,32px);
+      background:linear-gradient(180deg,rgba(15,23,42,.96),rgba(15,23,42,.9));
+      border:2px solid rgba(255,255,255,.22);
+      box-shadow:0 0 50px rgba(255,255,255,.16),0 0 150px rgba(0,255,255,.28),inset 0 0 20px rgba(255,255,255,.06);
+      animation:modalPop .5s ease-out; text-align:center;
+    }
+    @keyframes modalPop{ 0%{transform:scale(.7);opacity:0} 100%{transform:scale(1);opacity:1} }
+    #resultModal .win::before{ content:"🎉"; display:block; font-size:clamp(72px,8.5vmin,160px); margin-bottom:clamp(10px,1.6vmin,20px); animation:glowPulse 1.6s infinite alternate ease-in-out }
+    @keyframes glowPulse{ from{filter:drop-shadow(0 0 10px #ffcc00)} to{filter:drop-shadow(0 0 40px #ff9900)} }
+    #resultModal .win{ font-weight:900; color:#fefefe; text-shadow:0 0 10px #00ffff,0 0 25px #00ffff,0 0 45px #00ffff; font-size:clamp(34px,4.2vmin,86px); margin-bottom:clamp(8px,1.2vmin,14px) }
+    #hitCode{ display:block; color:#ffe600; font-size:clamp(56px,9.5vmin,200px); font-weight:900; text-shadow:0 0 28px #fff176,0 0 56px #ffeb3b,0 0 110px #facc15; letter-spacing:.6px }
+    #hitName{ display:inline-block; white-space:nowrap; max-width:94vw; margin-top:clamp(10px,1.6vmin,16px); margin-bottom:clamp(6px,1vmin,10px); font-size:clamp(40px,8.5vmin,180px); font-weight:900; color:#fff; text-shadow:0 0 22px #00ffff,0 0 44px #00ffff; letter-spacing:.5px }
+
+    #closeModal{ display:block; margin:clamp(18px,2.8vmin,30px) auto 0; padding:clamp(12px,2vmin,18px) clamp(22px,3vmin,34px); font-size:clamp(18px,2.2vmin,32px); border-radius:clamp(12px,1.8vmin,18px); border:none; background:linear-gradient(90deg,#2563eb,#38bdf8); color:#fff; font-weight:800; box-shadow:0 0 26px rgba(56,189,248,.7),0 0 52px rgba(37,99,235,.7); cursor:pointer; transition:all .2s }
+
+    /* ===== CONFETTI ===== */
+    .confetti.fullscreen{ position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:10050; }
+    .confetti.fullscreen i{ position:absolute; top:-24px; left:var(--x); width:var(--w); height:var(--h); background:hsl(var(--hue) 90% 60%); transform:translateY(0) rotate(0); animation:fallFS var(--dur) var(--delay) linear forwards; opacity:.95 }
+    @keyframes fallFS{ to{ transform:translateY(calc(100vh + 40px)) rotate(1turn); } }
+
+    /* ===== MOBILE 1 cột ===== */
+    @media (max-width:1100px){
+      .app{ grid-template-columns:1fr }
+      #wheelCard{ margin:4vh 0 6vh 0; height:auto }
+      #controlsPanel{ height:auto }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app">
+    <!-- WHEEL (TRÁI) -->
+    <div class="card" id="wheelCard" aria-label="Vòng quay">
+      <div class="wheel-wrap">
+        <!-- Mũi tên SVG đẹp -->
+        <svg id="pointerSVG" class="pointer-svg" viewBox="0 0 120 120" aria-hidden="true">
+          <defs>
+            <linearGradient id="ptrG" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#34d399"/>
+              <stop offset="1" stop-color="#059669"/>
+            </linearGradient>
+            <filter id="ptrGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="4" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- hình mũi tên cong nhẹ -->
+          <path d="M20,60 L88,38 Q94,60 88,82 Z"
+                fill="url(#ptrG)" stroke="#a7f3d0" stroke-width="3"
+                filter="url(#ptrGlow)"/>
+        </svg>
+
+        <canvas id="wheel" width="1200" height="1200" aria-label="Vòng quay mã nhân viên"></canvas>
+      </div>
+    </div>
+
+    <!-- CONTROL (PHẢI) -->
+    <div class="card" id="controlsPanel" aria-label="Điều khiển vòng quay">
+  <div>
+    <h2>Vòng quay may mắn</h2>
+    <div class="small">Nhấn &amp; <strong>giữ</strong> QUAY để nạp lực. Nhả để quay. Khi trúng, mã bị loại khỏi vòng.</div>
+  </div>
+
+  <div class="hud" aria-label="Phóng to khu vực trúng">
+  <div class="cap"><div>🔎 Phóng to khu vực trúng</div><div id="hudHint">Đang chờ...</div></div>
+  <div class="hud-wrap">
+    <canvas id="hud" width="600" height="190"></canvas>
+
+    <!-- Mũi tên SVG giống bánh quay -->
+    <svg id="pointerHUD" class="pointer-hud" viewBox="0 0 120 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="ptrGH" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#34d399"/>
+          <stop offset="1" stop-color="#059669"/>
+        </linearGradient>
+        <filter id="ptrGlowH" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="4" result="blur"/>
+          <feMerge>
+            <feMergeNode in="blur"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+      </defs>
+      <path d="M20,60 L88,38 Q94,60 88,82 Z"
+            fill="url(#ptrGH)" stroke="#a7f3d0" stroke-width="3"
+            filter="url(#ptrGlowH)"/>
+    </svg>
+  </div>
+</div>
+
+
+  <button id="spinBtn">QUAY 🎯</button>
+  <div class="power"><div class="fill" id="powerFill"></div></div>
+
+  <!-- SLOGAN lên trên -->
+  <div class="footer">Beyond Together</div>
+
+  <!-- Danh sách trúng thưởng xuống dưới -->
+  <div id="log" aria-label="Danh sách trúng thưởng">
+    <div id="logHeader">Danh sách trúng thưởng</div>
+    <div id="logInner"></div>
+  </div>
+</div>
+
+
+  <!-- MODAL -->
+  <div class="modal" id="resultModal" role="dialog" aria-modal="true">
+    <div class="card">
+      <div class="win">Chúc Mừng : <span id="hitCode"></span></div>
+      <div id="hitName"></div>
+      <button id="closeModal">Đóng</button>
+    </div>
+  </div>
+
+  <!-- CONFETTI TOÀN MÀN HÌNH -->
+  <div id="confettiFS" class="confetti fullscreen"></div>
+
+  <!-- Socket.IO client (nếu dùng bộ điều khiển từ xa) -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+
+body {
+  margin: 0;
+  background: #0b1020;
+  font-family: system-ui, sans-serif;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 450px 1fr 450px;
+  align-items: center;
+  gap: 40px;
+  width: 95vw;
+  height: 95vh;
+  margin: auto;
+}
+
+/* ===== Bảng thưởng ===== */
+#log {
+  display: none;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 30px rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(8px);
+  padding: 14px;
+  overflow-y: auto;
+  max-height: 80vh;
+  transition: all 0.4s ease;
+}
+#log.show {
+  display: block;
+  animation: fadeIn 0.6s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+#log .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  font-size: 20px;
+  font-weight: 800;
+  color: #ecfeff;
+}
+#log .code {
+  min-width: 120px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 900;
+  color: #bbf7d0;
+  background: rgba(34, 197, 94, 0.25);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+#controlsPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+#controlsPanel .log {
+  width: 100%;
+  max-height: 200px;
+  overflow-y: auto;
+  background: rgba(0,0,0,0.5);
+  border-radius: 10px;
+  padding: 10px;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+
+
+/* ===== Vòng quay ===== */
+.center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.wheel-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.pointer {
+  position: absolute;
+  top: 50%;
+  right: -30px;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 24px solid transparent;
+  border-bottom: 24px solid transparent;
+  border-right: 46px solid #22c55e;
+  filter: drop-shadow(0 4px 12px rgba(34, 197, 94, .6));
+}
+
+/* ===== HUD ===== */
+.hud {
+  position: fixed;
+  top: 30px;
+  right: 40px;
+  width: 380px;
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 14px;
+  box-shadow: 0 0 25px rgba(255,255,255,0.1);
+  backdrop-filter: blur(4px);
+  padding: 10px;
+  z-index: 1000;
+}
+.hud .label {
+  font-size: 14px;
+  color: #e5e7eb;
+  opacity: .9;
+}
+
+/* ===== Khu điều khiển ===== */
+.right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+}
+#spinBtn {
+  font-size: 3rem;
+  padding: 2rem 4rem;
+  border-radius: 2rem;
+  border: none;
+  background: #ef4444;
+  color: #fff;
+  font-weight: 900;
+  box-shadow: 0 0 40px rgba(239, 68, 68, 0.6);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.6); transform: scale(1); }
+  50% { box-shadow: 0 0 60px rgba(239, 68, 68, 0.9); transform: scale(1.05); }
+}
+.footer {
+  font-size: 42px;
+  font-weight: 900;
+  color: #ff2d2d;
+  text-shadow: 0 0 14px rgba(255,0,0,.6);
+}

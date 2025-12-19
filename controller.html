@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Điều khiển vòng quay</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html,body{height:100%} body{margin:0;display:flex;align-items:center;justify-content:center;background:#0b1020;font-family:ui-sans-serif,system-ui}
+    .wrap{display:grid;gap:18px;justify-items:center}
+    button{
+      font-size:3rem;padding:2rem 4rem;border-radius:2rem;border:none;background:#ef4444;color:#fff;font-weight:900;
+      box-shadow:0 0 30px rgba(239,68,68,.45);cursor:pointer;touch-action:manipulation
+    }
+    button:active{background:#b91c1c}
+    .bar{width:min(420px,84vw);height:12px;background:#1f2937;border-radius:999px;overflow:hidden;border:1px solid #243040}
+    .fill{height:100%;width:0%;background:linear-gradient(90deg,#34d399,#22c55e)}
+    .hint{color:#93a3b8;font-size:14px;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <button id="spin">QUAY 🎯</button>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="hint">Giữ để nạp lực (0–2s). Nhả để gửi.</div>
+  </div>
+  <script>
+    const btn = document.getElementById('spin');
+    const fill = document.getElementById('fill');
+    let holding=false, t0=0, raf=0;
+    const MAX=2000;
+
+    function step(now){
+      if(!holding) return;
+      const dt = Math.min(MAX, now - t0);
+      const p = dt / MAX;
+      fill.style.width = (p*100).toFixed(1) + '%';
+      raf = requestAnimationFrame(step);
+    }
+
+    function send(power){
+      fetch('/api/spin', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ power })
+      }).catch(()=>{});
+    }
+
+    function start(){
+      if(holding) return;
+      holding = true; t0 = performance.now(); raf = requestAnimationFrame(step);
+    }
+    function end(){
+      if(!holding) return;
+      holding = false; cancelAnimationFrame(raf);
+      const dt = Math.min(MAX, performance.now()-t0);
+      const p = Math.max(0.05, dt / MAX); // 0.05..1
+      fill.style.width='0%';
+      send(p);
+    }
+
+    btn.addEventListener('mousedown', start);
+    btn.addEventListener('touchstart', (e)=>{ e.preventDefault(); start(); }, {passive:false});
+    ['mouseup','mouseleave'].forEach(ev => btn.addEventListener(ev, end));
+    btn.addEventListener('touchend', end);
+
+    // click nhanh = power nhỏ
+    btn.addEventListener('click', ()=>{ if(!holding) send(0.08); });
+  </script>
+</body>
+</html>
